@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hand-Controlled Horse Pitch</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; }
+        #ui { position: absolute; top: 20px; left: 20px; z-index: 10; background: rgba(255,255,255,0.8); padding: 15px; border-radius: 10px; border: 2px solid #556B2F; }
+        #video-container { position: absolute; bottom: 20px; right: 20px; width: 180px; border: 3px solid #556B2F; border-radius: 10px; overflow: hidden; }
+        video { width: 100%; transform: scaleX(-1); }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h2 style="margin:0; color:#556B2F;">Horse Commander</h2>
+        <p>• <b>Open Palm:</b> Horse Gallops to Hand</p>
+        <p>• <b>Closed Fist:</b> Horse Stops</p>
+        <p>• <b>Move Hand:</b> Guide the Horse's Path</p>
+    </div>
+    
+    <div id="video-container"><video id="input_video"></video></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        
+        // --- SCENE SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); // Sky Blue
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Lights
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 10, 7.5);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        // The Pitch (Grass)
+        const groundGeo = new THREE.PlaneGeometry(100, 100);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x567d46 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+
+        // The Horse (Represented by a sleek 3D shape until assets load)
+        const horseGroup = new THREE.Group();
+        const bodyGeo = new THREE.BoxGeometry(1, 1, 2);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+        const horseBody = new THREE.Mesh(bodyGeo, bodyMat);
+        horseBody.position.y = 1;
+        horseGroup.add(horseBody);
+        scene.add(horseGroup);
+
+        camera.position.set(0
