@@ -1,21 +1,28 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Realistic Horse Commander</title>
+    <title>Ultimate Horse Commander</title>
     <style>
-        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Segoe UI', sans-serif; }
-        #ui { position: absolute; top: 20px; left: 20px; z-index: 10; background: rgba(0,0,0,0.7); color: white; padding: 20px; border-radius: 12px; border-left: 5px solid #4CAF50; backdrop-filter: blur(5px); }
-        #video-container { position: absolute; bottom: 20px; right: 20px; width: 220px; height: 165px; border: 2px solid #fff; border-radius: 15px; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; }
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; color: white; }
+        #ui { position: absolute; top: 20px; left: 20px; z-index: 10; background: rgba(0,0,0,0.6); color: white; padding: 20px; border-radius: 15px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); pointer-events: none; }
+        #video-container { position: absolute; bottom: 20px; right: 20px; width: 200px; height: 150px; border: 2px solid #4CAF50; border-radius: 10px; overflow: hidden; display:none; }
         video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-        .hint { font-size: 0.8em; color: #aaa; margin-top: 10px; }
+        button { padding: 15px 30px; font-size: 1.2rem; cursor: pointer; background: #4CAF50; color: white; border: none; border-radius: 5px; transition: 0.3s; }
+        button:hover { background: #45a049; }
     </style>
 </head>
 <body>
+    <div id="overlay">
+        <h1>Horse AI Commander</h1>
+        <p>Ready to train your realistic horse?</p>
+        <button id="startButton">START CAMERA & PITCH</button>
+    </div>
+
     <div id="ui">
-        <h2 style="margin:0;">Stable Master AI</h2>
-        <p>• <b>Palm Open:</b> Call Horse</p>
-        <p>• <b>Close Fist:</b> Halt</p>
-        <p class="hint">Ensure your hand is clearly visible to the camera.</p>
+        <h2 style="margin:0; color: #4CAF50;">Stable Master v2</h2>
+        <p>• <b>Palm Open:</b> Horse Runs to Hand</p>
+        <p>• <b>Fist:</b> Horse Halts</p>
     </div>
     
     <div id="video-container"><video id="input_video"></video></div>
@@ -26,71 +33,125 @@
 
     <script>
         const videoElement = document.getElementById('input_video');
-        
-        // --- REALISTIC SCENE SETUP ---
+        const startBtn = document.getElementById('startButton');
+        const overlay = document.getElementById('overlay');
+        const videoCont = document.getElementById('video-container');
+
+        // --- 3D ENGINE ---
         const scene = new THREE.Scene();
-        scene.fog = new THREE.Fog(0xaaccff, 1, 50); // Adds atmospheric depth
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 10, 50);
 
         const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
         const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setPixelRatio(window.devicePixelRatio);
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = true;
         document.body.appendChild(renderer.domElement);
 
-        // Realistic Lighting
-        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
-        hemiLight.position.set(0, 20, 0);
-        scene.add(hemiLight);
+        // Lights
+        const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambient);
+        const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+        sun.position.set(10, 20, 10);
+        sun.castShadow = true;
+        scene.add(sun);
 
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        dirLight.position.set(3, 10, 10);
-        dirLight.castShadow = true;
-        scene.add(dirLight);
-
-        // Realistic Ground (Grass Texture)
+        // Realistic Grass
         const loader = new THREE.TextureLoader();
-        const grassTex = loader.load('https://threejs.org/examples/textures/terrain/grasslight-big.jpg');
-        grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
-        grassTex.repeat.set(25, 25);
+        const grassTexture = loader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/terrain/grasslight-big.jpg');
+        grassTexture.wrapS = grassTexture.wrapT = THREE.RepeatWrapping;
+        grassTexture.repeat.set(20, 20);
 
-        const groundGeo = new THREE.PlaneGeometry(100, 100);
-        const groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.8 });
-        const ground = new THREE.Mesh(groundGeo, groundMat);
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(100, 100),
+            new THREE.MeshStandardMaterial({ map: grassTexture })
+        );
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Horse Object (More Detailed Model)
-        const horseGroup = new THREE.Group();
-        const horseMat = new THREE.MeshStandardMaterial({ color: 0x4b2c20, roughness: 0.5 });
+        // Realistic Horse "Avatar" (Custom Geometry)
+        const horse = new THREE.Group();
+        const brown = new THREE.MeshStandardMaterial({ color: 0x5d4037 });
         
-        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.2, 4, 8), horseMat);
-        torso.rotation.z = Math.PI/2;
-        torso.position.y = 1.2;
-        torso.castShadow = true;
-        horseGroup.add(torso);
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1, 4, 8), brown);
+        body.rotation.z = Math.PI/2;
+        body.position.y = 1;
+        body.castShadow = true;
+        horse.add(body);
 
-        const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.5, 4, 8), horseMat);
-        head.position.set(1, 1.8, 0);
-        head.rotation.z = -Math.PI/4;
-        horseGroup.add(head);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.7), brown);
+        head.position.set(0.8, 1.6, 0);
+        horse.add(head);
 
-        scene.add(horseGroup);
-        camera.position.set(0, 8, 15);
+        scene.add(horse);
+        camera.position.set(0, 10, 20);
         camera.lookAt(0, 0, 0);
 
-        // --- HAND TRACKING & MOVEMENT ---
-        let targetPos = new THREE.Vector3(0, 0, 0);
-        let isMoving = false;
+        // --- AI COMMANDER ---
+        let targetX = 0, targetZ = 0, isMoving = false;
 
         function onResults(results) {
             if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
                 const hand = results.multiHandLandmarks[0];
-                const index = hand[8];
                 const thumb = hand[4];
                 const pinky = hand[20];
+                const index = hand[8];
 
-                // Fist Detection: Is the hand open?
-                const dist = Math.hypot(thumb.x - pinky.x, thumb.y - pinky.y);
-                isMoving = dist
+                // Fist vs Open Palm
+                const handSpan = Math.hypot(thumb.x - pinky.x, thumb.y - pinky.y);
+                isMoving = handSpan > 0.12;
+
+                // Position Mapping
+                targetX = (index.x - 0.5) * 40;
+                targetZ = (index.y - 0.5) * 40;
+            } else {
+                isMoving = false;
+            }
+        }
+
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.5 });
+        hands.onResults(onResults);
+
+        const cameraFeed = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 640, height: 480
+        });
+
+        // --- START SEQUENCE ---
+        startBtn.addEventListener('click', () => {
+            overlay.style.display = 'none';
+            videoCont.style.display = 'block';
+            cameraFeed.start().catch(err => {
+                alert("Camera Error: Please ensure you are using HTTPS and have granted permission.");
+            });
+            animate();
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (isMoving) {
+                // Smooth Turn
+                const angle = Math.atan2(targetX - horse.position.x, targetZ - horse.position.z);
+                horse.rotation.y = THREE.MathUtils.lerp(horse.rotation.y, angle + Math.PI/2, 0.1);
+
+                // Smooth Walk
+                horse.position.x += (targetX - horse.position.x) * 0.05;
+                horse.position.z += (targetZ - horse.position.z) * 0.05;
+
+                // Gallop Animation
+                horse.position.y = 0.2 + Math.abs(Math.sin(Date.now() * 0.01)) * 0.5;
+            } else {
+                horse.position.y = THREE.MathUtils.lerp(horse.position.y, 0, 0.1);
+            }
+
+            // Camera follow
+            camera.lookAt(horse.position);
+            
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
